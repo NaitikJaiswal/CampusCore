@@ -4,6 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 import LoginPage from '../components/LoginPage';
 import CommandPalette from '../components/CommandPalette';
 import { NAV_BY_ROLE } from '../components/Layout';
+import { handleLocalApi } from '../api/localStore';
 
 describe('CampusCore UI Components', () => {
   it('fills demo credentials when demo role button is clicked on LoginPage', () => {
@@ -33,5 +34,14 @@ describe('CampusCore UI Components', () => {
     fireEvent.change(input, { target: { value: 'Streams' } });
 
     expect(screen.getByText(/Streams API: Student Performance Analysis/i)).toBeInTheDocument();
+  });
+
+  it('authenticates student1 in standalone mobile store', async () => {
+    const res = await handleLocalApi('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'student1', password: 'student123' }),
+    });
+    expect(res.role).toBe('STUDENT');
+    expect(res.token).toBe('local:student1');
   });
 });

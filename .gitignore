@@ -6,3 +6,4 @@ java-lab-programs/**/*.class
 .vscode/
 .DS_Store
 *.log
+*.apk

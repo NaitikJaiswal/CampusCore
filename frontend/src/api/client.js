@@ -1,18 +1,64 @@
+import { handleLocalApi } from './localStore';
+
 const TOKEN_KEY = 'campuscore_token';
 const USER_KEY = 'campuscore_user';
 const API_BASE_KEY = 'campuscore_api_base';
 const THEME_KEY = 'campuscore_theme';
+const MODE_KEY = 'campuscore_mode';
+
+export function isNativeApp() {
+  return typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.());
+}
 
 export function getApiBaseUrl() {
   return localStorage.getItem(API_BASE_KEY) || import.meta.env.VITE_API_BASE_URL || '';
 }
 
+export function normalizeServerUrl(url) {
+  let cleaned = (url || '').trim().replace(/\/+$/, '');
+  if (cleaned && !/^https?:\/\//i.test(cleaned)) {
+    cleaned = `http://${cleaned}`;
+  }
+  return cleaned;
+}
+
 export function setApiBaseUrl(url) {
-  const cleaned = (url || '').trim().replace(/\/+$/, '');
+  const cleaned = normalizeServerUrl(url);
   if (cleaned) {
     localStorage.setItem(API_BASE_KEY, cleaned);
   } else {
     localStorage.removeItem(API_BASE_KEY);
+  }
+  return cleaned;
+}
+
+export function getConnectionMode() {
+  const saved = localStorage.getItem(MODE_KEY);
+  if (saved === 'standalone' || saved === 'live') return saved;
+  if (isNativeApp() && !getApiBaseUrl()) return 'standalone';
+  return 'live';
+}
+
+export function setConnectionMode(mode) {
+  localStorage.setItem(MODE_KEY, mode === 'standalone' ? 'standalone' : 'live');
+}
+
+export async function testServerConnection(urlInput) {
+  const base = normalizeServerUrl(urlInput);
+  const target = base ? `${base}/api/health` : '/api/health';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4500);
+  try {
+    const res = await fetch(target, { signal: controller.signal });
+    if (!res.ok) throw new Error(`Server returned HTTP ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error('Connection timed out. Ensure Spring Boot is running on port 8080 and firewall allows it.');
+    }
+    throw new Error('Cannot reach backend server. Check IP/port and Wi-Fi connection.');
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -57,16 +103,30 @@ export function clearAuthSession() {
 
 async function apiRequest(path, options = {}) {
   const token = getStoredToken();
-  const base = getApiBaseUrl();
-  const isFormData = options.body instanceof FormData;
+  if (getConnectionMode() === 'standalone' || (token && token.startsWith('local:'))) {
+    return handleLocalApi(path, options);
+  }
 
+  const base = getApiBaseUrl();
+  if (isNativeApp() && !base) {
+    throw new Error('No backend server URL configured. Switch to Standalone Mobile Mode or enter your PC server URL.');
+  }
+
+  const isFormData = options.body instanceof FormData;
   const headers = {
     ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(options.headers || {}),
   };
 
-  const res = await fetch(`${base}${path}`, { ...options, headers });
+  let res;
+  try {
+    res = await fetch(`${base}${path}`, { ...options, headers });
+  } catch {
+    throw new Error(
+      `Cannot reach backend (${base || 'same-origin'}). Start the Spring Boot server or switch to Standalone Mobile Mode.`
+    );
+  }
 
   if (res.status === 401 && !path.startsWith('/api/auth/login')) {
     clearAuthSession();

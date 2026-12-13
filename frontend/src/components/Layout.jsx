@@ -21,6 +21,7 @@ import {
   Shield,
 } from 'lucide-react';
 import CommandPalette from './CommandPalette';
+import { getStoredToken } from '../api/client';
 
 export const NAV_BY_ROLE = {
   STUDENT: [
@@ -158,6 +159,11 @@ export default function Layout({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
+            {getStoredToken()?.startsWith('local:') && (
+              <span className="hidden md:inline-flex items-center px-2 py-1 rounded-md text-[11px] font-medium bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                Standalone Mode
+              </span>
+            )}
             <button
               onClick={() => setPaletteOpen(true)}
               className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"

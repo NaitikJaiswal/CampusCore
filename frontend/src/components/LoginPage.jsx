@@ -1,6 +1,25 @@
 import React, { useState } from 'react';
-import { GraduationCap, Lock, User, AlertCircle, Loader2, ShieldCheck, Server, Terminal } from 'lucide-react';
-import { loginApi, setAuthSession, getApiBaseUrl, setApiBaseUrl } from '../api/client';
+import {
+  GraduationCap,
+  Lock,
+  User,
+  AlertCircle,
+  Loader2,
+  ShieldCheck,
+  Server,
+  Terminal,
+  Smartphone,
+  CheckCircle2,
+} from 'lucide-react';
+import {
+  loginApi,
+  setAuthSession,
+  getApiBaseUrl,
+  setApiBaseUrl,
+  getConnectionMode,
+  setConnectionMode,
+  testServerConnection,
+} from '../api/client';
 
 const DEMO_ACCOUNTS = [
   { label: 'Student', username: 'student1', password: 'student123', desc: 'Aarav Sharma (1BG25CS001)' },
@@ -13,15 +32,41 @@ export default function LoginPage({ onLoginSuccess }) {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [showServerConfig, setShowServerConfig] = useState(false);
+  const [mode, setMode] = useState(() => getConnectionMode());
   const [apiBaseInput, setApiBaseInput] = useState(() => getApiBaseUrl());
-  const [serverSaved, setServerSaved] = useState(false);
+  const [connStatus, setConnStatus] = useState(null);
+  const [testingConn, setTestingConn] = useState(false);
+
+  function switchMode(nextMode) {
+    setMode(nextMode);
+    setConnectionMode(nextMode);
+    setError('');
+    setConnStatus(null);
+  }
+
+  async function handleSaveAndTest() {
+    const normalized = setApiBaseUrl(apiBaseInput);
+    setApiBaseInput(normalized);
+    setTestingConn(true);
+    setConnStatus(null);
+    try {
+      const info = await testServerConnection(normalized);
+      setConnStatus({ ok: true, msg: `Connected to ${info.application || 'CampusCore'} (Java ${info.javaVersion || '27'})` });
+    } catch (err) {
+      setConnStatus({ ok: false, msg: err.message });
+    } finally {
+      setTestingConn(false);
+    }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
+      if (mode === 'live' && apiBaseInput.trim()) {
+        setApiBaseUrl(apiBaseInput);
+      }
       const data = await loginApi(username, password);
       setAuthSession(data);
       onLoginSuccess(data);
@@ -71,8 +116,8 @@ export default function LoginPage({ onLoginSuccess }) {
                 <div className="mt-1 text-emerald-100/75">Compile &amp; run Java 27 in-browser</div>
               </div>
               <div className="p-3 rounded-lg bg-forest-800/70 border border-forest-700/80">
-                <div className="font-semibold text-emerald-300">SGPA &amp; Leave Flow</div>
-                <div className="mt-1 text-emerald-100/75">What-If simulator &amp; OD approvals</div>
+                <div className="font-semibold text-emerald-300">Mobile Ready</div>
+                <div className="mt-1 text-emerald-100/75">Works standalone or with PC server</div>
               </div>
             </div>
           </div>
@@ -89,8 +134,76 @@ export default function LoginPage({ onLoginSuccess }) {
         <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 sm:p-8">
           <h3 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Sign in to CampusCore</h3>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Enter your institutional credentials to access your portal.
+            Tap a demo role below or enter your credentials.
           </p>
+
+          {/* Connection Mode Switcher */}
+          <div className="mt-4 grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <button
+              type="button"
+              onClick={() => switchMode('standalone')}
+              className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                mode === 'standalone'
+                  ? 'bg-white dark:bg-slate-900 text-forest-900 dark:text-emerald-400 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              Standalone Mobile
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode('live')}
+              className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                mode === 'live'
+                  ? 'bg-white dark:bg-slate-900 text-forest-900 dark:text-emerald-400 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <Server className="w-3.5 h-3.5" />
+              Live Server
+            </button>
+          </div>
+
+          {mode === 'standalone' && (
+            <div className="mt-3 p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200">
+              Standalone mode runs completely offline inside your phone with persistent local storage — no PC server needed.
+            </div>
+          )}
+
+          {mode === 'live' && (
+            <div className="mt-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+              <div className="text-[11px] font-medium text-slate-500">
+                Backend Server URL (leave blank on desktop browser; on phone enter e.g. <code className="font-mono">http://192.168.1.188:8080</code>)
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={apiBaseInput}
+                  onChange={(e) => {
+                    setApiBaseInput(e.target.value);
+                    setConnStatus(null);
+                  }}
+                  placeholder="http://192.168.1.188:8080"
+                  className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg"
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveAndTest}
+                  disabled={testingConn}
+                  className="px-3 py-1.5 bg-forest-900 text-white text-xs font-medium rounded-lg hover:bg-forest-800 whitespace-nowrap"
+                >
+                  {testingConn ? 'Testing...' : 'Save & Test'}
+                </button>
+              </div>
+              {connStatus && (
+                <div className={`text-xs flex items-start gap-1.5 ${connStatus.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                  {connStatus.ok ? <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />}
+                  <span>{connStatus.msg}</span>
+                </div>
+              )}
+            </div>
+          )}
 
           {error && (
             <div className="mt-4 p-3 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 flex items-start gap-2.5 text-sm text-red-700 dark:text-red-300">
@@ -99,7 +212,7 @@ export default function LoginPage({ onLoginSuccess }) {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             <div>
               <label htmlFor="username" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                 Username
@@ -170,41 +283,6 @@ export default function LoginPage({ onLoginSuccess }) {
                 </button>
               ))}
             </div>
-          </div>
-
-          <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={() => setShowServerConfig(!showServerConfig)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-forest-900 dark:hover:text-emerald-400"
-            >
-              <Server className="w-3.5 h-3.5" />
-              {showServerConfig ? 'Hide Backend Server URL' : 'Configure Backend Server URL (LAN / Mobile)'}
-            </button>
-            {showServerConfig && (
-              <div className="mt-2.5 flex gap-2">
-                <input
-                  type="url"
-                  value={apiBaseInput}
-                  onChange={(e) => {
-                    setApiBaseInput(e.target.value);
-                    setServerSaved(false);
-                  }}
-                  placeholder="Default: same-origin proxy (or http://192.168.x.x:8080)"
-                  className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setApiBaseUrl(apiBaseInput);
-                    setServerSaved(true);
-                  }}
-                  className="px-3 py-1.5 bg-forest-900 text-white text-xs font-medium rounded-lg hover:bg-forest-800"
-                >
-                  {serverSaved ? 'Saved' : 'Save'}
-                </button>
-              </div>
-            )}
           </div>
         </div>
       </div>
