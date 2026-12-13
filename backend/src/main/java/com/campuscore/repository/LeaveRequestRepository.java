@@ -1,0 +1,11 @@
+package com.campuscore.repository;
+
+import com.campuscore.model.LeaveRequest;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
+
+public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long> {
+    List<LeaveRequest> findByStudentIdOrderByCreatedAtDesc(Long studentId);
+    List<LeaveRequest> findAllByOrderByCreatedAtDesc();
+    void deleteByStudentId(Long studentId);
+}

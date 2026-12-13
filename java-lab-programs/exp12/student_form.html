@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Experiment 12 - Student Information Servlet Form</title>
+</head>
+<body>
+  <h2>Student Information Form (Jakarta Servlet Demo)</h2>
+  <form action="student-info" method="post">
+    <label>Student Name: <input type="text" name="name" required /></label><br /><br />
+    <label>USN: <input type="text" name="usn" required /></label><br /><br />
+    <label>Department: <input type="text" name="department" value="CSE" required /></label><br /><br />
+    <label>Semester: <input type="number" name="semester" value="3" min="1" max="8" required /></label><br /><br />
+    <button type="submit">Submit to StudentServlet</button>
+  </form>
+</body>
+</html>
